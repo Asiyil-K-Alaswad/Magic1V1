@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c233d1a44971918469f48a434f21bc88, type: 3}
+  m_Name: Firebolt
+  m_EditorClassIdentifier: ArcaneArena.Runtime::ArcaneArena.Spells.ProjectileSpell
+  displayName: Firebolt
+  color: {r: 1, g: 0.45, b: 0.1, a: 1}
+  cooldown: 0.45
+  repeatWhileHeld: 1
+  prefab: {fileID: 0}
+  speed: 35
+  damage: 15
+  radius: 0.2
+  lifetime: 3

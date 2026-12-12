@@ -1,0 +1,13 @@
+{
+    "name": "ArcaneArena.Runtime",
+    "rootNamespace": "ArcaneArena",
+    "references": [
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

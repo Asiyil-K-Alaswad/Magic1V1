@@ -1,0 +1,14 @@
+{
+    "name": "ArcaneArena.Editor",
+    "rootNamespace": "ArcaneArena.EditorTools",
+    "references": [
+        "ArcaneArena.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": false,
+    "noEngineReferences": false
+}
