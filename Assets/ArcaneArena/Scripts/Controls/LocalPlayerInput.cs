@@ -14,15 +14,30 @@ namespace ArcaneArena.Controls
     [DefaultExecutionOrder(-100)]
     public class LocalPlayerInput : MonoBehaviour, IPlayerInputSource
     {
-        public const int CastSlots = 4;
+        /// <summary>Default key per cast slot, in InputButton.Cast0.. order.</summary>
+        public static readonly string[] CastBindings =
+        {
+            "<Mouse>/leftButton",   // 0 Arcane Bolt
+            "<Mouse>/rightButton",  // 1 Ward
+            "<Keyboard>/q",         // 2 (later)
+            "<Keyboard>/e",         // 3 Fireball
+            "<Keyboard>/c",         // 4 Mud Wall
+            "<Keyboard>/leftShift", // 5 Teleport
+            "<Keyboard>/r",         // 6 (later)
+            "<Keyboard>/x",         // 7 (later)
+            "<Keyboard>/z",         // 8 (later)
+        };
+        public static readonly string[] CastLabels = { "LMB", "RMB", "Q", "E", "C", "Shift", "R", "X", "Z" };
+        public static int CastSlots => CastBindings.Length;
 
         [SerializeField] ThirdPersonCamera playerCamera; // falls back to Camera.main
         [SerializeField] bool lockCursorOnStart = true;
         [SerializeField] float maxAimDistance = 200f;
         [SerializeField] LayerMask aimMask = ~0;
 
-        InputAction move, look, jump, sprint, swapShoulder, toggleCursor;
-        readonly InputAction[] cast = new InputAction[CastSlots];
+        InputAction move, look, sigil, swapShoulder, toggleCursor;
+        InputAction strokeUp, strokeLeft, strokeDown, strokeRight;
+        InputAction[] cast;
         readonly RaycastHit[] aimHits = new RaycastHit[32];
         PlayerInputState current;
 
@@ -40,14 +55,19 @@ namespace ArcaneArena.Controls
                 .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
             look = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
-            jump = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
-            sprint = new InputAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
-            swapShoulder = new InputAction("SwapShoulder", InputActionType.Button, "<Keyboard>/v");
+            sigil = new InputAction("Sigil", InputActionType.Button, "<Keyboard>/f");
+            strokeUp = new InputAction("StrokeUp", InputActionType.Button, "<Keyboard>/w");
+            strokeLeft = new InputAction("StrokeLeft", InputActionType.Button, "<Keyboard>/a");
+            strokeDown = new InputAction("StrokeDown", InputActionType.Button, "<Keyboard>/s");
+            strokeRight = new InputAction("StrokeRight", InputActionType.Button, "<Keyboard>/d");
+            swapShoulder = new InputAction("SwapShoulder", InputActionType.Button);
+            swapShoulder.AddBinding("<Keyboard>/v");
+            swapShoulder.AddBinding("<Mouse>/middleButton");
             toggleCursor = new InputAction("ToggleCursor", InputActionType.Button, "<Keyboard>/escape");
-            cast[0] = new InputAction("Cast0", InputActionType.Button, "<Mouse>/leftButton");
-            cast[1] = new InputAction("Cast1", InputActionType.Button, "<Mouse>/rightButton");
-            cast[2] = new InputAction("Cast2", InputActionType.Button, "<Keyboard>/q");
-            cast[3] = new InputAction("Cast3", InputActionType.Button, "<Keyboard>/e");
+
+            cast = new InputAction[CastBindings.Length];
+            for (int i = 0; i < cast.Length; i++)
+                cast[i] = new InputAction($"Cast{i}", InputActionType.Button, CastBindings[i]);
         }
 
         void Start()
@@ -67,7 +87,8 @@ namespace ArcaneArena.Controls
         void ForEachAction(System.Action<InputAction> fn)
         {
             if (move == null) return;
-            fn(move); fn(look); fn(jump); fn(sprint); fn(swapShoulder); fn(toggleCursor);
+            fn(move); fn(look); fn(sigil); fn(swapShoulder); fn(toggleCursor);
+            fn(strokeUp); fn(strokeLeft); fn(strokeDown); fn(strokeRight);
             foreach (var a in cast) fn(a);
         }
 
@@ -95,16 +116,21 @@ namespace ArcaneArena.Controls
                 LookPitch = playerCamera ? playerCamera.Pitch : 0f,
                 AimPoint = ResolveAimPoint(),
             };
-            s.Set(InputButton.Jump, jump.IsPressed());
-            s.Set(InputButton.Sprint, sprint.IsPressed());
+            // OR in WasPressedThisFrame so sub-frame taps are never dropped.
+            s.Set(InputButton.StrokeUp, Held(strokeUp));
+            s.Set(InputButton.StrokeLeft, Held(strokeLeft));
+            s.Set(InputButton.StrokeDown, Held(strokeDown));
+            s.Set(InputButton.StrokeRight, Held(strokeRight));
             if (active)
             {
-                for (int i = 0; i < CastSlots; i++)
-                    // OR in WasPressedThisFrame so sub-frame clicks are never dropped.
-                    s.Set(PlayerInputState.CastButton(i), cast[i].IsPressed() || cast[i].WasPressedThisFrame());
+                s.Set(InputButton.Sigil, Held(sigil));
+                for (int i = 0; i < cast.Length; i++)
+                    s.Set(PlayerInputState.CastButton(i), Held(cast[i]));
             }
             return s;
         }
+
+        static bool Held(InputAction a) => a.IsPressed() || a.WasPressedThisFrame();
 
         Vector3 ResolveAimPoint()
         {

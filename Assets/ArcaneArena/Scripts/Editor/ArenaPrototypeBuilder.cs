@@ -3,6 +3,7 @@ using ArcaneArena.CameraRig;
 using ArcaneArena.Combat;
 using ArcaneArena.Controls;
 using ArcaneArena.Dev;
+using ArcaneArena.Match;
 using ArcaneArena.Player;
 using ArcaneArena.Spells;
 using ArcaneArena.UI;
@@ -15,8 +16,8 @@ namespace ArcaneArena.EditorTools
 {
     /// <summary>
     /// Tools > Arcane Arena > Build Prototype Scene. Generates spell assets, materials and a playable
-    /// arena scene (player, camera, training dummy, cover). Safe to re-run: existing assets are reused,
-    /// the scene is regenerated.
+    /// arena scene (player, camera, training dummy, cover, spawn points, match manager). Safe to re-run:
+    /// existing assets are reused (so your tuning survives), the scene is regenerated.
     /// </summary>
     public static class ArenaPrototypeBuilder
     {
@@ -35,31 +36,78 @@ namespace ArcaneArena.EditorTools
             EnsureFolder(MaterialsDir);
             EnsureFolder(ScenesDir);
 
-            var firebolt = LoadOrCreate<ProjectileSpell>(SpellsDir + "/Firebolt.asset", so =>
-            {
-                so.FindProperty("displayName").stringValue = "Firebolt";
-                so.FindProperty("color").colorValue = new Color(1f, 0.45f, 0.1f);
-                so.FindProperty("cooldown").floatValue = 0.45f;
-                so.FindProperty("repeatWhileHeld").boolValue = true;
-            });
-            var ward = LoadOrCreate<ShieldSpell>(SpellsDir + "/Ward.asset", so =>
-            {
-                so.FindProperty("displayName").stringValue = "Ward";
-                so.FindProperty("color").colorValue = new Color(0.3f, 0.7f, 1f);
-                so.FindProperty("cooldown").floatValue = 8f;
-            });
+            var spells = CreateSpells();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
             BuildArena();
-            var player = BuildPlayer(firebolt, ward);
+            BuildSpawnPoints();
+            new GameObject("Match Manager").AddComponent<MatchManager>();
+            var player = BuildPlayer(spells);
             SetupCamera(player);
-            BuildDummy(firebolt, player.transform);
+            BuildDummy(spells.Fireball, player.transform);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
             Selection.activeGameObject = player;
-            Debug.Log($"[Arcane Arena] Built {ScenePath}. Press Play. LMB Firebolt, RMB Ward, V swap shoulder, Esc free cursor.");
+            Debug.Log($"[Arcane Arena] Built {ScenePath}. Press Play. LMB Arcane Bolt, RMB Ward, E (hold) Fireball, C Mud Wall, " +
+                      "Shift Teleport, hold F + W A D then release F for Meteor, Tab score, V swap shoulder, Esc free cursor.");
+        }
+
+        // ---------- Spells ----------
+
+        struct SpellSet
+        {
+            public SpellDefinition Bolt, Ward, Fireball, MudWall, Teleport, Meteor;
+        }
+
+        // Numbers mirror the GDD's prototype core (all first-pass guesses). Only applied when an asset is first created.
+        static SpellSet CreateSpells()
+        {
+            var set = new SpellSet();
+            set.Bolt = LoadOrCreate<ProjectileSpell>(SpellsDir + "/ArcaneBolt.asset", so =>
+            {
+                Common(so, "Arcane Bolt", new Color(0.75f, 0.45f, 1f), mana: 0f, cooldown: 0.4f);
+                so.FindProperty("repeatWhileHeld").boolValue = true;
+                so.FindProperty("speed").floatValue = 45f;
+                so.FindProperty("damage").floatValue = 8f;
+                so.FindProperty("radius").floatValue = 0.12f;
+                so.FindProperty("lifetime").floatValue = 2.5f;
+            });
+            set.Ward = LoadOrCreate<ShieldSpell>(SpellsDir + "/Ward.asset", so =>
+            {
+                Common(so, "Ward", new Color(0.3f, 0.7f, 1f), mana: 20f, cooldown: 7f);
+                so.FindProperty("absorbAmount").floatValue = 40f;
+                so.FindProperty("duration").floatValue = 1.5f;
+                so.FindProperty("parryWindow").floatValue = 0.2f;
+                so.FindProperty("moveSpeedMultiplier").floatValue = 1f;
+            });
+            set.Fireball = LoadOrCreate<ChargedProjectileSpell>(SpellsDir + "/Fireball.asset", so =>
+            {
+                Common(so, "Fireball", new Color(1f, 0.45f, 0.1f), mana: 0f, cooldown: 3f); // mana comes from the tiers
+            });
+            set.MudWall = LoadOrCreate<MudWallSpell>(SpellsDir + "/MudWall.asset", so =>
+            {
+                Common(so, "Mud Wall", new Color(0.5f, 0.36f, 0.2f), mana: 30f, cooldown: 15f);
+            });
+            set.Teleport = LoadOrCreate<TeleportSpell>(SpellsDir + "/Teleport.asset", so =>
+            {
+                Common(so, "Teleport", new Color(0.55f, 0.95f, 1f), mana: 20f, cooldown: 5f);
+                so.FindProperty("charges").intValue = 2;
+            });
+            set.Meteor = LoadOrCreate<MeteorSpell>(SpellsDir + "/Meteor.asset", so =>
+            {
+                Common(so, "Meteor", new Color(1f, 0.3f, 0.15f), mana: 35f, cooldown: 14f);
+            });
+            return set;
+        }
+
+        static void Common(SerializedObject so, string displayName, Color color, float mana, float cooldown)
+        {
+            so.FindProperty("displayName").stringValue = displayName;
+            so.FindProperty("color").colorValue = color;
+            so.FindProperty("manaCost").floatValue = mana;
+            so.FindProperty("cooldown").floatValue = cooldown;
         }
 
         // ---------- Arena ----------
@@ -88,16 +136,39 @@ namespace ArcaneArena.EditorTools
             Vector3[] pillars = { new Vector3(-6, 0, 0), new Vector3(6, 0, 0), new Vector3(-12, 0, 8), new Vector3(12, 0, -8), new Vector3(-12, 0, -8), new Vector3(12, 0, 8) };
             foreach (var p in pillars) Box("Pillar", arena, p + Vector3.up * 2f, new Vector3(2, 4, 2), coverMat);
             Box("Low Wall", arena, new Vector3(0, 0.6f, 0), new Vector3(6, 1.2f, 0.6f), coverMat);
-            Box("Platform", arena, new Vector3(0, 0.75f, 16), new Vector3(8, 1.5f, 4), coverMat);
-            Box("Platform", arena, new Vector3(0, 0.75f, -16), new Vector3(8, 1.5f, 4), coverMat);
+            Box("Low Wall", arena, new Vector3(0, 0.6f, 14), new Vector3(5, 1.2f, 0.6f), coverMat);
+            Box("Low Wall", arena, new Vector3(0, 0.6f, -14), new Vector3(5, 1.2f, 0.6f), coverMat);
+        }
+
+        static readonly Vector3 PlayerStart = new Vector3(0, 0, -19);
+        static readonly Vector3 DummyStart = new Vector3(0, 0, 19);
+
+        static void BuildSpawnPoints()
+        {
+            var root = new GameObject("Spawn Points").transform;
+            Vector3[] points =
+            {
+                PlayerStart, DummyStart,
+                new Vector3(-19, 0, 0), new Vector3(19, 0, 0),
+                new Vector3(-18, 0, -18), new Vector3(18, 0, 18),
+                new Vector3(-18, 0, 18), new Vector3(18, 0, -18),
+            };
+            foreach (var p in points)
+            {
+                var go = new GameObject("Spawn Point");
+                go.transform.SetParent(root);
+                Vector3 toCenter = -p; toCenter.y = 0f;
+                go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(toCenter.normalized));
+                go.AddComponent<SpawnPoint>();
+            }
         }
 
         // ---------- Player ----------
 
-        static GameObject BuildPlayer(SpellDefinition primary, SpellDefinition secondary)
+        static GameObject BuildPlayer(SpellSet spells)
         {
             var player = new GameObject("Player");
-            player.transform.SetPositionAndRotation(new Vector3(0, 0, -10), Quaternion.identity);
+            player.transform.SetPositionAndRotation(PlayerStart, Quaternion.identity);
 
             var cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f;
@@ -114,19 +185,35 @@ namespace ArcaneArena.EditorTools
 
             player.AddComponent<LocalPlayerInput>();
             player.AddComponent<Health>();
+            player.AddComponent<Mana>();
             player.AddComponent<PlayerMotor>();
             var caster = player.AddComponent<SpellCaster>();
             player.AddComponent<OfflinePlayerDriver>();
+            var participant = player.AddComponent<ArenaParticipant>();
+            player.AddComponent<CastingVisuals>();
             player.AddComponent<PlayerHUD>();
 
+            Edit(participant, so => so.FindProperty("displayName").stringValue = "You");
             Edit(caster, so =>
             {
                 so.FindProperty("castPoint").objectReferenceValue = castPoint;
                 var slots = so.FindProperty("slots");
                 slots.arraySize = SpellCaster.MaxSlots;
+                // Slot index = InputButton.CastN: 0 LMB, 1 RMB, 2 Q, 3 E, 4 C, 5 Shift, 6 R, 7 X, 8 Z.
+                var bySlot = new SpellDefinition[SpellCaster.MaxSlots];
+                bySlot[0] = spells.Bolt;
+                bySlot[1] = spells.Ward;
+                bySlot[3] = spells.Fireball;
+                bySlot[4] = spells.MudWall;
+                bySlot[5] = spells.Teleport;
                 for (int i = 0; i < slots.arraySize; i++)
-                    slots.GetArrayElementAtIndex(i).FindPropertyRelative("spell").objectReferenceValue =
-                        i == 0 ? primary : i == 1 ? secondary : null;
+                    slots.GetArrayElementAtIndex(i).FindPropertyRelative("spell").objectReferenceValue = bySlot[i];
+
+                var sigils = so.FindProperty("sigils");
+                sigils.arraySize = 1;
+                var meteor = sigils.GetArrayElementAtIndex(0);
+                meteor.FindPropertyRelative("sequence").stringValue = "W-A-D";
+                meteor.FindPropertyRelative("spell").objectReferenceValue = spells.Meteor;
             });
             return player;
         }
@@ -149,12 +236,18 @@ namespace ArcaneArena.EditorTools
         {
             var dummy = GameObject.CreatePrimitive(PrimitiveType.Capsule); // keeps its CapsuleCollider as the hitbox
             dummy.name = "Training Dummy";
-            dummy.transform.SetPositionAndRotation(new Vector3(0, 1f, 10f), Quaternion.Euler(0, 180, 0));
+            dummy.transform.SetPositionAndRotation(DummyStart + Vector3.up, Quaternion.Euler(0, 180, 0));
             dummy.transform.localScale = new Vector3(0.8f, 1f, 0.8f);
             dummy.GetComponent<Renderer>().sharedMaterial = Mat("Dummy", new Color(0.85f, 0.3f, 0.3f));
             Visual(PrimitiveType.Cube, "Visor", dummy.transform, new Vector3(0, 0.55f, 0.4f), new Vector3(0.55f, 0.12f, 0.2f), Mat("Visor", Color.white));
 
             dummy.AddComponent<Health>();
+            var participant = dummy.AddComponent<ArenaParticipant>();
+            Edit(participant, so =>
+            {
+                so.FindProperty("displayName").stringValue = "Training Dummy";
+                so.FindProperty("pivotHeight").floatValue = 1f;
+            });
             var caster = dummy.AddComponent<TrainingDummyCaster>();
             Edit(caster, so =>
             {

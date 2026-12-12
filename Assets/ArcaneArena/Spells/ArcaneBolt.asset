@@ -10,14 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c233d1a44971918469f48a434f21bc88, type: 3}
-  m_Name: Firebolt
+  m_Name: ArcaneBolt
   m_EditorClassIdentifier: ArcaneArena.Runtime::ArcaneArena.Spells.ProjectileSpell
-  displayName: Firebolt
-  color: {r: 1, g: 0.45, b: 0.1, a: 1}
-  cooldown: 0.45
+  displayName: Arcane Bolt
+  color: {r: 0.75, g: 0.45, b: 1, a: 1}
+  manaCost: 0
+  cooldown: 0.4
+  charges: 1
   repeatWhileHeld: 1
   prefab: {fileID: 0}
-  speed: 35
-  damage: 15
-  radius: 0.2
-  lifetime: 3
+  speed: 45
+  damage: 8
+  radius: 0.12
+  lifetime: 2.5
