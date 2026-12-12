@@ -7,13 +7,16 @@ using UnityEngine;
 namespace ArcaneArena.Spells
 {
     /// <summary>
-    /// Bubble that absorbs up to N damage for T seconds and slows its owner. Parented to the caster,
-    /// trigger collider so it blocks projectiles but not movement.
-    /// Fusion port: absorb remaining + end tick become [Networked] state on the player; the bubble is just visuals.
+    /// Front-facing barrier (Ward). Parented to the caster so it turns with the body (which faces the aim).
+    /// Trigger collider: blocks projectiles and splash but not movement. Absorbs up to N damage for T seconds;
+    /// during the first parryWindow seconds it reflects projectiles instead (see Projectile.Reflect).
+    /// Fusion port: absorb remaining, start tick and end tick become [Networked] state on the player;
+    /// the barrier object is visuals + the host's hit volume.
     /// </summary>
-    public class Shield : MonoBehaviour
+    public class Shield : MonoBehaviour, IDamageBlocker
     {
-        float maxAbsorb, absorbRemaining, endTime, speedMultiplier = 1f, flash;
+        float maxAbsorb, absorbRemaining, startTime, endTime, parryWindow, speedMultiplier = 1f, flash;
+        GameObject owner;
         Health ownerHealth;
         PlayerMotor ownerMotor;
         Material material;
@@ -21,24 +24,35 @@ namespace ArcaneArena.Spells
         bool active, ended;
 
         public bool IsActive => active && !ended && absorbRemaining > 0f && Time.time < endTime;
+        public bool CanParry => IsActive && Time.time - startTime <= parryWindow;
         public float AbsorbFraction => maxAbsorb > 0f ? absorbRemaining / maxAbsorb : 0f;
+        public GameObject OwnerObject => owner;
+        public IDamageable OwnerDamageable => ownerHealth;
         public event Action<Shield> Ended;
 
-        public void Activate(GameObject owner, float absorb, float duration, float moveSpeedMultiplier)
+        public void Activate(GameObject caster, float absorb, float duration, float parry, float moveSpeedMultiplier)
         {
+            owner = caster;
             maxAbsorb = absorbRemaining = absorb;
+            startTime = Time.time;
             endTime = Time.time + duration;
+            parryWindow = parry;
             active = true;
 
-            ownerHealth = owner.GetComponent<Health>();
+            ownerHealth = caster.GetComponent<Health>();
             if (ownerHealth) ownerHealth.Died += OnOwnerDied;
 
-            ownerMotor = owner.GetComponent<PlayerMotor>();
+            ownerMotor = caster.GetComponent<PlayerMotor>();
             speedMultiplier = moveSpeedMultiplier;
-            if (ownerMotor) ownerMotor.SpeedMultiplier *= speedMultiplier;
+            if (ownerMotor && !Mathf.Approximately(speedMultiplier, 1f)) ownerMotor.SetSpeedModifier(this, speedMultiplier);
 
             var r = GetComponentInChildren<Renderer>();
-            if (r) { material = r.material; baseColor = material.color; }
+            if (r)
+            {
+                material = r.material; // instance, so each Ward fades on its own
+                baseColor = material.HasProperty("_BaseColor") ? material.GetColor("_BaseColor") : material.color;
+            }
+            flash = 1f; // bright during the parry window
         }
 
         /// <summary>Absorbs what it can; returns the damage that gets through.</summary>
@@ -57,7 +71,7 @@ namespace ArcaneArena.Spells
             if (!active) return;
             if (Time.time >= endTime) { End(); return; }
 
-            flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 4f);
+            if (!CanParry) flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 4f);
             if (material)
             {
                 Color c = Color.Lerp(baseColor, Color.white, flash * 0.6f);
@@ -77,7 +91,7 @@ namespace ArcaneArena.Spells
         void Cleanup()
         {
             ended = true;
-            if (ownerMotor && speedMultiplier > 0f) ownerMotor.SpeedMultiplier /= speedMultiplier;
+            if (ownerMotor) ownerMotor.ClearSpeedModifier(this);
             if (ownerHealth) ownerHealth.Died -= OnOwnerDied;
             ownerMotor = null;
             ownerHealth = null;
@@ -91,14 +105,15 @@ namespace ArcaneArena.Spells
             if (material) Destroy(material);
         }
 
-        public static Shield CreatePlaceholder(Transform parent, float radius, Color color)
+        /// <summary>Placeholder barrier: a thin translucent slab with a box trigger.</summary>
+        public static Shield CreatePlaceholder(Transform parent, Vector3 size, Color color)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "Shield (placeholder)";
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "Ward (placeholder)";
             go.transform.SetParent(parent, false);
-            go.transform.localScale = Vector3.one * radius * 2f;
-            go.GetComponent<SphereCollider>().isTrigger = true;
-            var c = color; c.a = 0.3f;
+            go.transform.localScale = size;
+            go.GetComponent<BoxCollider>().isTrigger = true;
+            var c = color; c.a = 0.35f;
             go.GetComponent<Renderer>().sharedMaterial = RuntimeVisuals.GetUnlit(c, transparent: true);
             return go.AddComponent<Shield>();
         }

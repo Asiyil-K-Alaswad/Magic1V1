@@ -5,10 +5,13 @@ using UnityEngine;
 namespace ArcaneArena.Dev
 {
     /// <summary>Offline stand-in for the second player: turns to face the target and casts on a timer.
-    /// Handy for testing the shield. Untick "Cast Enabled" for a passive target.</summary>
+    /// Defaults to a half-charge Fireball, slow enough to practise Ward parries. Untick "Cast Enabled" for a passive target.
+    /// Bypasses mana and cooldowns on purpose.</summary>
     public class TrainingDummyCaster : MonoBehaviour
     {
         [SerializeField] SpellDefinition spell;
+        [Tooltip("Charge tier for charge spells (0 = tap).")]
+        [SerializeField] int tier = 1;
         [SerializeField] Transform target;
         [SerializeField] bool castEnabled = true;
         [SerializeField] float interval = 2.5f;
@@ -53,6 +56,8 @@ namespace ArcaneArena.Dev
                 Origin = origin,
                 Direction = (aim - origin).normalized,
                 AimPoint = aim,
+                LookYaw = transform.eulerAngles.y,
+                Tier = tier,
             });
         }
     }

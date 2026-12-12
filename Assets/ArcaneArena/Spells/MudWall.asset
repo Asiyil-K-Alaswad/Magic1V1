@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2cee5ce50844f9594b8cd4a854dd775, type: 3}
+  m_Name: MudWall
+  m_EditorClassIdentifier: ArcaneArena.Runtime::ArcaneArena.Spells.MudWallSpell
+  displayName: Mud Wall
+  color: {r: 0.5, g: 0.36, b: 0.2, a: 1}
+  manaCost: 30
+  cooldown: 15
+  charges: 1
+  repeatWhileHeld: 0
+  prefab: {fileID: 0}
+  distance: 6
+  size: {x: 4, y: 3, z: 0.8}
+  hitPoints: 60
+  lifetime: 4
+  mudPatchSize: {x: 4, y: 0, z: 3}
+  mudDuration: 2
+  mudSpeedMultiplier: 0.75
