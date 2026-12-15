@@ -44,13 +44,15 @@ namespace ArcaneArena.Core
         StrokeLeft = 2,  // A
         StrokeDown = 3,  // S
         StrokeRight = 4, // D
+        Jump = 5,        // Space
+        Sprint = 6,      // Left Shift (hold by default, toggle option on PlayerMotor)
 
         Cast0 = 8,  // LMB         Arcane Bolt
         Cast1 = 9,  // RMB         Ward
         Cast2 = 10, // Q           (later: Frost Snare)
         Cast3 = 11, // E           Fireball
         Cast4 = 12, // C           Mud Wall
-        Cast5 = 13, // Left Shift  Teleport
+        Cast5 = 13, // Middle mouse Teleport
         Cast6 = 14, // R           (later: Lightning Lance)
         Cast7 = 15, // X           (later: Mirage)
         Cast8 = 16, // Z           (later: Vanish)

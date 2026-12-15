@@ -22,12 +22,12 @@ namespace ArcaneArena.Controls
             "<Keyboard>/q",         // 2 (later)
             "<Keyboard>/e",         // 3 Fireball
             "<Keyboard>/c",         // 4 Mud Wall
-            "<Keyboard>/leftShift", // 5 Teleport
+            "<Mouse>/middleButton", // 5 Teleport
             "<Keyboard>/r",         // 6 (later)
             "<Keyboard>/x",         // 7 (later)
             "<Keyboard>/z",         // 8 (later)
         };
-        public static readonly string[] CastLabels = { "LMB", "RMB", "Q", "E", "C", "Shift", "R", "X", "Z" };
+        public static readonly string[] CastLabels = { "LMB", "RMB", "Q", "E", "C", "MMB", "R", "X", "Z" };
         public static int CastSlots => CastBindings.Length;
 
         [SerializeField] ThirdPersonCamera playerCamera; // falls back to Camera.main
@@ -35,7 +35,7 @@ namespace ArcaneArena.Controls
         [SerializeField] float maxAimDistance = 200f;
         [SerializeField] LayerMask aimMask = ~0;
 
-        InputAction move, look, sigil, swapShoulder, toggleCursor;
+        InputAction move, look, sigil, jump, sprint, swapShoulder, toggleCursor;
         InputAction strokeUp, strokeLeft, strokeDown, strokeRight;
         InputAction[] cast;
         readonly RaycastHit[] aimHits = new RaycastHit[32];
@@ -60,9 +60,10 @@ namespace ArcaneArena.Controls
             strokeLeft = new InputAction("StrokeLeft", InputActionType.Button, "<Keyboard>/a");
             strokeDown = new InputAction("StrokeDown", InputActionType.Button, "<Keyboard>/s");
             strokeRight = new InputAction("StrokeRight", InputActionType.Button, "<Keyboard>/d");
-            swapShoulder = new InputAction("SwapShoulder", InputActionType.Button);
-            swapShoulder.AddBinding("<Keyboard>/v");
-            swapShoulder.AddBinding("<Mouse>/middleButton");
+            jump = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
+            sprint = new InputAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
+            // Middle mouse is Teleport now, so shoulder swap is V only.
+            swapShoulder = new InputAction("SwapShoulder", InputActionType.Button, "<Keyboard>/v");
             toggleCursor = new InputAction("ToggleCursor", InputActionType.Button, "<Keyboard>/escape");
 
             cast = new InputAction[CastBindings.Length];
@@ -87,7 +88,7 @@ namespace ArcaneArena.Controls
         void ForEachAction(System.Action<InputAction> fn)
         {
             if (move == null) return;
-            fn(move); fn(look); fn(sigil); fn(swapShoulder); fn(toggleCursor);
+            fn(move); fn(look); fn(sigil); fn(jump); fn(sprint); fn(swapShoulder); fn(toggleCursor);
             fn(strokeUp); fn(strokeLeft); fn(strokeDown); fn(strokeRight);
             foreach (var a in cast) fn(a);
         }
@@ -124,6 +125,8 @@ namespace ArcaneArena.Controls
             if (active)
             {
                 s.Set(InputButton.Sigil, Held(sigil));
+                s.Set(InputButton.Jump, Held(jump));
+                s.Set(InputButton.Sprint, Held(sprint));
                 for (int i = 0; i < cast.Length; i++)
                     s.Set(PlayerInputState.CastButton(i), Held(cast[i]));
             }
