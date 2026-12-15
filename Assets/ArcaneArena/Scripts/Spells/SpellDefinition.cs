@@ -44,6 +44,8 @@ namespace ArcaneArena.Spells
         public bool RepeatWhileHeld => repeatWhileHeld;
 
         public virtual CastMode Mode => CastMode.Instant;
+        /// <summary>Casting this drops the caster out of sprint. Mobility spells (Teleport) override to false.</summary>
+        public virtual bool BreaksSprint => true;
         /// <summary>Mana for a given charge tier. Non-charged spells ignore the tier.</summary>
         public virtual float ManaCost(int tier) => manaCost;
         /// <summary>Charge spells: tier reached after holding for <paramref name="held"/> seconds.</summary>

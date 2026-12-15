@@ -9,7 +9,7 @@ namespace ArcaneArena.Player
     /// The single seam between "where input comes from" and "what the player does with it".
     /// Offline: reads the local input source every frame and steps the simulation with Time.deltaTime.
     /// With Fusion: delete this component and add a NetworkBehaviour whose FixedUpdateNetwork does the
-    /// same three calls from GetInput(out PlayerInputState input) with Runner.DeltaTime / tick time.
+    /// same calls (and the same SpellCast -> InterruptSprint hook) from GetInput(out PlayerInputState input) with Runner.DeltaTime / tick time.
     /// </summary>
     public class OfflinePlayerDriver : MonoBehaviour
     {
@@ -24,6 +24,17 @@ namespace ArcaneArena.Player
             caster = GetComponent<SpellCaster>();
             mana = GetComponent<Mana>();
             input = GetComponent<IPlayerInputSource>();
+            if (caster) caster.SpellCast += OnSpellCast;
+        }
+
+        void OnDestroy()
+        {
+            if (caster) caster.SpellCast -= OnSpellCast;
+        }
+
+        void OnSpellCast(int index, SpellDefinition spell, int tier)
+        {
+            if (motor && spell && spell.BreaksSprint) motor.InterruptSprint();
         }
 
         void Update()
@@ -38,7 +49,13 @@ namespace ArcaneArena.Player
             if (motor)
             {
                 if (caster && caster.SuppressesMovement) state.Move = Vector2.zero;
-                motor.Simulate(state, dt);
+                // GDD: no sprint while charging or drawing a sigil; no jump while drawing a sigil.
+                var restrictions = new MoveRestrictions
+                {
+                    NoSprint = caster && (caster.IsCharging || caster.IsDrawingSigil),
+                    NoJump = caster && caster.IsDrawingSigil,
+                };
+                motor.Simulate(state, restrictions, dt);
             }
         }
     }

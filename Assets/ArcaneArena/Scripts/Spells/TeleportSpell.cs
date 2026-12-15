@@ -8,6 +8,8 @@ namespace ArcaneArena.Spells
     /// <summary>
     /// Teleport a fixed distance in the movement direction (forward if standing still). Stops short of walls
     /// via a capsule cast, so you can't blink through cover or out of the arena. Brief invulnerability on arrival.
+    /// Movement interplay (see PlayerMotor.Blink): keeps sprint, redirects momentum along the blink, works in the
+    /// air (always horizontal; the first air blink per jump cancels the fall), and never refunds a jump.
     /// </summary>
     [CreateAssetMenu(menuName = "Arcane Arena/Spells/Teleport", fileName = "TeleportSpell")]
     public class TeleportSpell : SpellDefinition
@@ -17,6 +19,8 @@ namespace ArcaneArena.Spells
         [SerializeField] float wallPadding = 0.05f;
 
         static readonly RaycastHit[] hits = new RaycastHit[16];
+
+        public override bool BreaksSprint => false;
 
         public override void Execute(in SpellCastContext ctx)
         {
@@ -48,7 +52,7 @@ namespace ArcaneArena.Spells
             }
             Vector3 end = start + dir * travel;
 
-            if (motor) motor.Blink(end);
+            if (motor) motor.Blink(end, dir);
             else t.position = end;
 
             var health = ctx.Caster.GetComponent<Health>();

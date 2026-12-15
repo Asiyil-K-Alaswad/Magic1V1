@@ -53,7 +53,7 @@ namespace ArcaneArena.EditorTools
             AssetDatabase.SaveAssets();
             Selection.activeGameObject = player;
             Debug.Log($"[Arcane Arena] Built {ScenePath}. Press Play. LMB Arcane Bolt, RMB Ward, E (hold) Fireball, C Mud Wall, " +
-                      "Shift Teleport, hold F + W A D then release F for Meteor, Tab score, V swap shoulder, Esc free cursor.");
+                      "Middle mouse Teleport, Space jump, Shift sprint, hold F + W A D then release F for Meteor, Tab score, V swap shoulder, Esc free cursor.");
         }
 
         // ---------- Spells ----------
@@ -201,7 +201,7 @@ namespace ArcaneArena.EditorTools
                 so.FindProperty("castPoint").objectReferenceValue = castPoint;
                 var slots = so.FindProperty("slots");
                 slots.arraySize = SpellCaster.MaxSlots;
-                // Slot index = InputButton.CastN: 0 LMB, 1 RMB, 2 Q, 3 E, 4 C, 5 Shift, 6 R, 7 X, 8 Z.
+                // Slot index = InputButton.CastN: 0 LMB, 1 RMB, 2 Q, 3 E, 4 C, 5 MMB, 6 R, 7 X, 8 Z.
                 var bySlot = new SpellDefinition[SpellCaster.MaxSlots];
                 bySlot[0] = spells.Bolt;
                 bySlot[1] = spells.Ward;
