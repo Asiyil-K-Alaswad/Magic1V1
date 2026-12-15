@@ -36,9 +36,11 @@ namespace ArcaneArena.EditorTools
             EnsureFolder(MaterialsDir);
             EnsureFolder(ScenesDir);
 
-            var spells = CreateSpells();
-
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+
+            // Load (or create) the spell assets AFTER NewScene: opening a scene in Single mode unloads assets
+            // nothing references, which would leave references loaded before it pointing at destroyed objects.
+            var spells = CreateSpells();
 
             BuildArena();
             BuildSpawnPoints();
