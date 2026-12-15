@@ -37,6 +37,7 @@ namespace ArcaneArena.UI
         }
 
         GameObject canvasGO;
+        RectTransform hudRoot;
         RectTransform healthFill, manaFill;
         Text healthText, manaText, centerText, statusText, sigilText, bannerText, scoreboardText;
         RectTransform chargeRoot;
@@ -126,8 +127,6 @@ namespace ArcaneArena.UI
             healthFill = Bar(root, "HealthBar", 76, healthColor, out healthText);
             manaFill = Bar(root, "ManaBar", 40, manaColor, out manaText);
 
-            BuildSlots(root);
-
             // Charge meter: tier pips under the crosshair.
             chargeRoot = MakeRect("ChargeMeter", root, Half, Half, Half, new Vector2(0, -46), Vector2.zero, Color.clear);
             int tiers = 3;
@@ -152,6 +151,9 @@ namespace ArcaneArena.UI
             scoreboardText = Label("Text", scoreboardPanel.transform, 30, TextAnchor.MiddleCenter);
             scoreboardText.supportRichText = true;
             scoreboardPanel.SetActive(false);
+
+            hudRoot = root;
+            BuildSlots(root); // last, so a problem here can't leave the rest of the HUD half-built
         }
 
         RectTransform Bar(RectTransform root, string barName, float y, Color color, out Text label)
@@ -166,7 +168,7 @@ namespace ArcaneArena.UI
 
         void BuildSlots(RectTransform root)
         {
-            if (!caster) return;
+            if (!caster || slotViews.Count > 0) return;
             var entries = new List<(int index, string key)>();
             for (int i = 0; i < caster.SlotCount; i++)
                 if (caster.GetSpell(i)) entries.Add((i, i < LocalPlayerInput.CastLabels.Length ? LocalPlayerInput.CastLabels[i] : $"#{i}"));
@@ -239,6 +241,7 @@ namespace ArcaneArena.UI
                 manaText.text = $"{Mathf.FloorToInt(mana.Current)} / {Mathf.CeilToInt(mana.Max)}";
             }
 
+            if (slotViews.Count == 0 && caster) BuildSlots(hudRoot); // spells assigned after Awake
             UpdateSlots();
             UpdateCasting();
             UpdateStatus();
