@@ -215,6 +215,11 @@ namespace ArcaneArena.EditorTools
                 meteor.FindPropertyRelative("sequence").stringValue = "W-A-D";
                 meteor.FindPropertyRelative("spell").objectReferenceValue = spells.Meteor;
             });
+
+            int missing = 0;
+            for (int i = 0; i < SpellCaster.MaxSlots; i++) if (i == 0 || i == 1 || i == 3 || i == 4 || i == 5) if (!caster.GetSpell(i)) missing++;
+            if (!caster.GetSpell(SpellCaster.SigilIndex(0))) missing++;
+            if (missing > 0) Debug.LogError($"[Arcane Arena] {missing} spell(s) failed to assign to the player. Check Assets/ArcaneArena/Spells.");
             return player;
         }
 
@@ -300,6 +305,11 @@ namespace ArcaneArena.EditorTools
         {
             var asset = AssetDatabase.LoadAssetAtPath<T>(path);
             if (asset) return asset;
+            var other = AssetDatabase.LoadMainAssetAtPath(path);
+            if (other)
+                Debug.LogWarning($"[Arcane Arena] {path} exists but loads as {other.GetType().Name}, not {typeof(T).Name}. Replacing it.");
+            else if (System.IO.File.Exists(path))
+                Debug.LogWarning($"[Arcane Arena] {path} exists but Unity can't load it (bad script reference?). Replacing it.");
             asset = ScriptableObject.CreateInstance<T>();
             AssetDatabase.CreateAsset(asset, path);
             Edit(asset, init);

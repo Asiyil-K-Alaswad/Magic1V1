@@ -95,10 +95,25 @@ namespace ArcaneArena.Spells
 
         void Awake()
         {
+            EnsureInitialized();
+            if (health) health.Damaged += OnDamaged;
+
+            int assigned = 0;
+            for (int i = 0; i < chargesLeft.Length; i++) if (GetSpell(i)) assigned++;
+            if (assigned == 0)
+                Debug.LogWarning($"[Arcane Arena] {name}: SpellCaster has no spells assigned. " +
+                                 "Run Tools > Arcane Arena > Build Prototype Scene, or fill the Slots/Sigils lists.", this);
+        }
+
+        /// <summary>Idempotent setup. Called from Awake and from every query, so other components'
+        /// Awake (e.g. the HUD) can read the caster no matter which Awake Unity runs first.</summary>
+        void EnsureInitialized()
+        {
+            if (chargesLeft != null) return;
+            if (sigils == null) sigils = new SigilEntry[0];
             health = GetComponent<Health>();
             mana = GetComponent<Mana>();
             motor = GetComponent<PlayerMotor>();
-            if (health) health.Damaged += OnDamaged;
 
             chargesLeft = new int[MaxSlots + sigils.Length];
             rechargeAt = new float[MaxSlots + sigils.Length];
@@ -125,12 +140,17 @@ namespace ArcaneArena.Spells
             return null;
         }
 
-        public string GetSigilSequence(int sigil) => sigil >= 0 && sigil < sigils.Length ? sigilKeys[sigil] : "";
+        public string GetSigilSequence(int sigil)
+        {
+            EnsureInitialized();
+            return sigil >= 0 && sigil < sigils.Length ? sigilKeys[sigil] : "";
+        }
 
-        public int ChargesLeft(int index) => Valid(index) ? chargesLeft[index] : 0;
+        public int ChargesLeft(int index) { EnsureInitialized(); return Valid(index) ? chargesLeft[index] : 0; }
 
         public float CooldownRemaining(int index)
         {
+            EnsureInitialized();
             if (!Valid(index) || chargesLeft[index] > 0) return 0f;
             return Mathf.Max(0f, rechargeAt[index] - lastTime);
         }
@@ -148,6 +168,7 @@ namespace ArcaneArena.Spells
 
         public void Simulate(in PlayerInputState input, float time)
         {
+            EnsureInitialized();
             lastTime = time;
             uint pressed = input.PressedSince(previousButtons);
             previousButtons = input.Buttons;
@@ -369,6 +390,7 @@ namespace ArcaneArena.Spells
         /// <summary>Full reset for a respawn: cooldowns and charges refilled, nothing in progress.</summary>
         public void ResetState()
         {
+            if (chargesLeft == null) { EnsureInitialized(); return; } // EnsureInitialized calls back in here
             CancelCast();
             for (int i = 0; i < chargesLeft.Length; i++)
             {
